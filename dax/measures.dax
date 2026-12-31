@@ -1,0 +1,874 @@
+DEFINE
+
+// =============================================
+// 01 - EXECUTIVE KPIs
+// =============================================
+
+MEASURE 'fact_collision'[Total Collisions] =
+    COUNTROWS('fact_collision')
+
+MEASURE 'fact_collision'[Total Injured] =
+    SUM('fact_collision'[persons_injured])
+
+MEASURE 'fact_collision'[Total Killed] =
+    SUM('fact_collision'[persons_killed])
+
+MEASURE 'fact_collision'[Total Casualties] =
+    [Total Injured] + [Total Killed]
+
+MEASURE 'fact_collision'[Fatal Collisions] =
+    SUM('fact_collision'[is_fatal])
+
+MEASURE 'fact_collision'[Injury Collisions] =
+    SUM('fact_collision'[is_injury])
+
+MEASURE 'fact_collision'[Casualty Collisions] =
+    SUM('fact_collision'[has_casualties])
+
+MEASURE 'fact_collision'[Non Fatal Injury Collisions] =
+    CALCULATE(
+        [Total Collisions],
+        'fact_collision'[severity] = "Injury"
+    )
+
+MEASURE 'fact_collision'[No Casualty Collisions] =
+    [Total Collisions] - [Casualty Collisions]
+
+MEASURE 'fact_collision'[Casualty Rate %] =
+    DIVIDE([Casualty Collisions], [Total Collisions]) * 100
+
+MEASURE 'fact_collision'[Fatal Collision Rate %] =
+    DIVIDE([Fatal Collisions], [Total Collisions]) * 100
+
+MEASURE 'fact_collision'[Injury Collision Rate %] =
+    DIVIDE([Injury Collisions], [Total Collisions]) * 100
+
+MEASURE 'fact_collision'[Casualties per 1000 Collisions] =
+    DIVIDE([Total Casualties], [Total Collisions]) * 1000
+
+MEASURE 'fact_collision'[Fatalities per 1000 Collisions] =
+    DIVIDE([Total Killed], [Total Collisions]) * 1000
+
+MEASURE 'fact_collision'[Average Casualties per Casualty Collision] =
+    DIVIDE([Total Casualties], [Casualty Collisions])
+
+MEASURE 'fact_collision'[Reporting Days] =
+    COUNTROWS(VALUES('dim_date'[full_date]))
+
+MEASURE 'fact_collision'[Average Daily Collisions] =
+    DIVIDE([Total Collisions], [Reporting Days])
+
+MEASURE 'fact_collision'[Average Daily Injured] =
+    DIVIDE([Total Injured], [Reporting Days])
+
+MEASURE 'fact_collision'[Average Daily Fatalities] =
+    DIVIDE([Total Killed], [Reporting Days])
+
+
+// =============================================
+// 02 - TIME INTELLIGENCE
+// =============================================
+
+MEASURE 'fact_collision'[Previous Month Collisions] =
+    CALCULATE(
+        [Total Collisions],
+        DATEADD('dim_date'[full_date], -1, MONTH)
+    )
+
+MEASURE 'fact_collision'[MoM Collision Growth %] =
+    VAR P = [Previous Month Collisions]
+    RETURN
+        IF(
+            P > 0,
+            DIVIDE([Total Collisions] - P, P) * 100
+        )
+
+MEASURE 'fact_collision'[Previous Year Collisions] =
+    CALCULATE(
+        [Total Collisions],
+        DATEADD('dim_date'[full_date], -1, YEAR)
+    )
+
+MEASURE 'fact_collision'[YoY Collision Growth %] =
+    VAR P = [Previous Year Collisions]
+    RETURN
+        IF(
+            P > 0,
+            DIVIDE([Total Collisions] - P, P) * 100
+        )
+
+MEASURE 'fact_collision'[Collisions YTD] =
+    TOTALYTD(
+        [Total Collisions],
+        'dim_date'[full_date]
+    )
+
+MEASURE 'fact_collision'[Previous Year Injured] =
+    CALCULATE(
+        [Total Injured],
+        DATEADD('dim_date'[full_date], -1, YEAR)
+    )
+
+MEASURE 'fact_collision'[YoY Injury Growth %] =
+    VAR P = [Previous Year Injured]
+    RETURN
+        IF(P > 0, DIVIDE([Total Injured] - P, P) * 100)
+
+MEASURE 'fact_collision'[Weekday Collisions] =
+    CALCULATE(
+        [Total Collisions],
+        KEEPFILTERS('dim_date'[day_type] = "Weekday")
+    )
+
+MEASURE 'fact_collision'[Weekend Collisions] =
+    CALCULATE(
+        [Total Collisions],
+        KEEPFILTERS('dim_date'[day_type] = "Weekend")
+    )
+
+MEASURE 'fact_collision'[Weekend Collision Share %] =
+    DIVIDE([Weekend Collisions], [Total Collisions]) * 100
+
+MEASURE 'fact_collision'[Morning Collisions] =
+    CALCULATE(
+        [Total Collisions],
+        KEEPFILTERS('dim_time'[time_segment] = "Morning")
+    )
+
+MEASURE 'fact_collision'[Evening Collisions] =
+    CALCULATE(
+        [Total Collisions],
+        KEEPFILTERS('dim_time'[time_segment] = "Evening")
+    )
+
+MEASURE 'fact_collision'[Night Collisions] =
+    CALCULATE(
+        [Total Collisions],
+        KEEPFILTERS('dim_time'[time_segment] = "Night")
+    )
+
+MEASURE 'fact_collision'[Peak Hour] =
+    VAR T =
+        TOPN(
+            1,
+            FILTER(
+                ADDCOLUMNS(
+                    VALUES('dim_time'[hour_key]),
+                    "@N", [Total Collisions]
+                ),
+                [@N] > 0
+            ),
+            [@N], DESC,
+            'dim_time'[hour_key], ASC
+        )
+    RETURN
+        CONCATENATEX(
+            T,
+            FORMAT('dim_time'[hour_key], "00") & ":00"
+        )
+
+MEASURE 'fact_collision'[Peak Hour Collisions] =
+    MAXX(
+        VALUES('dim_time'[hour_key]),
+        [Total Collisions]
+    )
+
+MEASURE 'fact_collision'[Peak Hour Share %] =
+    DIVIDE([Peak Hour Collisions], [Total Collisions]) * 100
+
+MEASURE 'fact_collision'[Peak Weekday] =
+    VAR T =
+        TOPN(
+            1,
+            FILTER(
+                ADDCOLUMNS(
+                    VALUES('dim_date'[weekday_name]),
+                    "@N", [Total Collisions]
+                ),
+                [@N] > 0
+            ),
+            [@N], DESC,
+            'dim_date'[weekday_name], ASC
+        )
+    RETURN
+        CONCATENATEX(T, 'dim_date'[weekday_name])
+
+MEASURE 'fact_collision'[Peak Month] =
+    VAR T =
+        TOPN(
+            1,
+            FILTER(
+                ADDCOLUMNS(
+                    VALUES('dim_date'[year_month]),
+                    "@N", [Total Collisions]
+                ),
+                [@N] > 0
+            ),
+            [@N], DESC,
+            'dim_date'[year_month], ASC
+        )
+    RETURN
+        CONCATENATEX(T, 'dim_date'[year_month])
+
+
+// =============================================
+// 03 - GEOGRAPHIC INTELLIGENCE
+// =============================================
+
+MEASURE 'fact_collision'[Known Borough Collisions] =
+    CALCULATE(
+        [Total Collisions],
+        KEEPFILTERS('dim_borough'[borough] <> "UNKNOWN")
+    )
+
+MEASURE 'fact_collision'[Unknown Borough Collisions] =
+    CALCULATE(
+        [Total Collisions],
+        KEEPFILTERS('dim_borough'[borough] = "UNKNOWN")
+    )
+
+MEASURE 'fact_collision'[Borough Coverage %] =
+    DIVIDE([Known Borough Collisions], [Total Collisions]) * 100
+
+MEASURE 'fact_collision'[Valid Coordinates] =
+    CALCULATE(
+        [Total Collisions],
+        KEEPFILTERS('fact_collision'[coordinate_status] = "Valid")
+    )
+
+MEASURE 'fact_collision'[Geographic Coverage %] =
+    DIVIDE([Valid Coordinates], [Total Collisions]) * 100
+
+MEASURE 'fact_collision'[Borough Collision Share %] =
+    DIVIDE(
+        [Total Collisions],
+        CALCULATE(
+            [Total Collisions],
+            REMOVEFILTERS('dim_borough')
+        )
+    ) * 100
+
+MEASURE 'fact_collision'[Borough Rank] =
+    IF(
+        SELECTEDVALUE('dim_borough'[borough]) <> "UNKNOWN",
+        RANKX(
+            FILTER(
+                ALLSELECTED('dim_borough'[borough]),
+                'dim_borough'[borough] <> "UNKNOWN"
+            ),
+            [Total Collisions],
+            ,
+            DESC,
+            DENSE
+        )
+    )
+
+MEASURE 'fact_collision'[Top Known Borough] =
+    VAR T =
+        TOPN(
+            1,
+            FILTER(
+                ADDCOLUMNS(
+                    VALUES('dim_borough'[borough]),
+                    "@N", [Total Collisions]
+                ),
+                'dim_borough'[borough] <> "UNKNOWN"
+                    && [@N] > 0
+            ),
+            [@N], DESC,
+            'dim_borough'[borough], ASC
+        )
+    RETURN
+        CONCATENATEX(T, 'dim_borough'[borough])
+
+MEASURE 'fact_collision'[Top Borough Collisions] =
+    MAXX(
+        FILTER(
+            VALUES('dim_borough'[borough]),
+            'dim_borough'[borough] <> "UNKNOWN"
+        ),
+        [Total Collisions]
+    )
+
+MEASURE 'fact_collision'[Top Borough Share %] =
+    DIVIDE(
+        [Top Borough Collisions],
+        [Known Borough Collisions]
+    ) * 100
+
+MEASURE 'fact_collision'[Reported Streets] =
+    CALCULATE(
+        DISTINCTCOUNT('fact_collision'[on_street]),
+        KEEPFILTERS(
+            NOT ISBLANK('fact_collision'[on_street])
+        )
+    )
+
+MEASURE 'fact_collision'[Top Street] =
+    VAR T =
+        CALCULATETABLE(
+            TOPN(
+                1,
+                ADDCOLUMNS(
+                    SUMMARIZE(
+                        'fact_collision',
+                        'dim_borough'[borough],
+                        'fact_collision'[on_street]
+                    ),
+                    "@N", [Total Collisions]
+                ),
+                [@N], DESC,
+                'dim_borough'[borough], ASC,
+                'fact_collision'[on_street], ASC
+            ),
+            KEEPFILTERS('dim_borough'[borough] <> "UNKNOWN"),
+            KEEPFILTERS(
+                NOT ISBLANK('fact_collision'[on_street])
+            )
+        )
+    RETURN
+        CONCATENATEX(
+            T,
+            'fact_collision'[on_street] & " | "
+                & 'dim_borough'[borough]
+        )
+
+MEASURE 'fact_collision'[Top Street Collisions] =
+    CALCULATE(
+        MAXX(
+            SUMMARIZE(
+                'fact_collision',
+                'dim_borough'[borough],
+                'fact_collision'[on_street]
+            ),
+            [Total Collisions]
+        ),
+        KEEPFILTERS('dim_borough'[borough] <> "UNKNOWN"),
+        KEEPFILTERS(
+            NOT ISBLANK('fact_collision'[on_street])
+        )
+    )
+
+MEASURE 'fact_collision'[Street Casualty Rank] =
+    RANKX(
+        FILTER(
+            ALLSELECTED('fact_collision'[on_street]),
+            NOT ISBLANK('fact_collision'[on_street])
+        ),
+        [Total Casualties],
+        ,
+        DESC,
+        DENSE
+    )
+
+
+// =============================================
+// 04 - ROAD USER INTELLIGENCE
+// =============================================
+
+MEASURE 'fact_collision'[Pedestrians Injured] =
+    SUM('fact_collision'[pedestrians_injured])
+
+MEASURE 'fact_collision'[Pedestrians Killed] =
+    SUM('fact_collision'[pedestrians_killed])
+
+MEASURE 'fact_collision'[Pedestrian Casualties] =
+    [Pedestrians Injured] + [Pedestrians Killed]
+
+MEASURE 'fact_collision'[Cyclists Injured] =
+    SUM('fact_collision'[cyclists_injured])
+
+MEASURE 'fact_collision'[Cyclists Killed] =
+    SUM('fact_collision'[cyclists_killed])
+
+MEASURE 'fact_collision'[Cyclist Casualties] =
+    [Cyclists Injured] + [Cyclists Killed]
+
+MEASURE 'fact_collision'[Motorists Injured] =
+    SUM('fact_collision'[motorists_injured])
+
+MEASURE 'fact_collision'[Motorists Killed] =
+    SUM('fact_collision'[motorists_killed])
+
+MEASURE 'fact_collision'[Motorist Casualties] =
+    [Motorists Injured] + [Motorists Killed]
+
+MEASURE 'fact_collision'[Vulnerable User Casualties] =
+    [Pedestrian Casualties] + [Cyclist Casualties]
+
+MEASURE 'fact_collision'[Vulnerable User Collisions] =
+    SUM('fact_collision'[vulnerable_user_collision])
+
+MEASURE 'fact_collision'[Vulnerable User Collision Rate %] =
+    DIVIDE(
+        [Vulnerable User Collisions],
+        [Total Collisions]
+    ) * 100
+
+MEASURE 'fact_collision'[Pedestrian Fatality Share %] =
+    DIVIDE([Pedestrians Killed], [Total Killed]) * 100
+
+MEASURE 'fact_collision'[Cyclist Fatality Share %] =
+    DIVIDE([Cyclists Killed], [Total Killed]) * 100
+
+
+// =============================================
+// 05 - VEHICLE INTELLIGENCE
+// =============================================
+
+MEASURE 'fact_collision'[Vehicle Types] =
+    CALCULATE(
+        DISTINCTCOUNT('dim_vehicle'[vehicle_type]),
+        KEEPFILTERS('dim_vehicle'[vehicle_type] <> "UNKNOWN"),
+        CROSSFILTER(
+            'dim_vehicle'[vehicle_key],
+            'fact_collision'[vehicle_key],
+            BOTH
+        )
+    )
+
+MEASURE 'fact_collision'[Vehicle Collision Share %] =
+    DIVIDE(
+        [Total Collisions],
+        CALCULATE(
+            [Total Collisions],
+            REMOVEFILTERS('dim_vehicle')
+        )
+    ) * 100
+
+MEASURE 'fact_collision'[Vehicle Rank] =
+    RANKX(
+        ALLSELECTED('dim_vehicle'[vehicle_type]),
+        [Total Collisions],
+        ,
+        DESC,
+        DENSE
+    )
+
+MEASURE 'fact_collision'[Motorcycle Collisions] =
+    CALCULATE(
+        [Total Collisions],
+        KEEPFILTERS('dim_vehicle'[vehicle_type] = "MOTORCYCLE")
+    )
+
+MEASURE 'fact_collision'[Motorcycle Casualty Rate %] =
+    CALCULATE(
+        [Casualty Rate %],
+        KEEPFILTERS('dim_vehicle'[vehicle_type] = "MOTORCYCLE")
+    )
+
+MEASURE 'fact_collision'[Bicycle Collisions] =
+    CALCULATE(
+        [Total Collisions],
+        KEEPFILTERS('dim_vehicle'[vehicle_type] = "BICYCLE")
+    )
+
+MEASURE 'fact_collision'[Bicycle Casualty Rate %] =
+    CALCULATE(
+        [Casualty Rate %],
+        KEEPFILTERS('dim_vehicle'[vehicle_type] = "BICYCLE")
+    )
+
+
+// =============================================
+// 06 - CONTRIBUTING FACTORS
+// =============================================
+
+MEASURE 'fact_collision'[Unreported Primary Factors] =
+    CALCULATE(
+        [Total Collisions],
+        KEEPFILTERS(
+            'dim_factor'[factor_name]
+                IN {"UNKNOWN", "UNSPECIFIED"}
+        )
+    )
+
+MEASURE 'fact_collision'[Reported Primary Factors] =
+    [Total Collisions] - [Unreported Primary Factors]
+
+MEASURE 'fact_collision'[Factor Reporting Rate %] =
+    DIVIDE(
+        [Reported Primary Factors],
+        [Total Collisions]
+    ) * 100
+
+MEASURE 'fact_collision'[Unreported Factor Rate %] =
+    DIVIDE(
+        [Unreported Primary Factors],
+        [Total Collisions]
+    ) * 100
+
+MEASURE 'fact_collision'[Associated Collisions] =
+    VAR IDs =
+        CALCULATETABLE(
+            VALUES('bridge_collision_factor'[collision_id]),
+            TREATAS(
+                VALUES('dim_factor'[factor_key]),
+                'bridge_collision_factor'[factor_key]
+            )
+        )
+    RETURN
+        CALCULATE(
+            [Total Collisions],
+            REMOVEFILTERS('dim_factor'),
+            KEEPFILTERS(
+                TREATAS(IDs, 'fact_collision'[collision_id])
+            )
+        )
+
+MEASURE 'fact_collision'[Associated Casualty Collisions] =
+    VAR IDs =
+        CALCULATETABLE(
+            VALUES('bridge_collision_factor'[collision_id]),
+            TREATAS(
+                VALUES('dim_factor'[factor_key]),
+                'bridge_collision_factor'[factor_key]
+            )
+        )
+    RETURN
+        CALCULATE(
+            [Casualty Collisions],
+            REMOVEFILTERS('dim_factor'),
+            KEEPFILTERS(
+                TREATAS(IDs, 'fact_collision'[collision_id])
+            )
+        )
+
+MEASURE 'fact_collision'[Associated Casualties] =
+    VAR IDs =
+        CALCULATETABLE(
+            VALUES('bridge_collision_factor'[collision_id]),
+            TREATAS(
+                VALUES('dim_factor'[factor_key]),
+                'bridge_collision_factor'[factor_key]
+            )
+        )
+    RETURN
+        CALCULATE(
+            [Total Casualties],
+            REMOVEFILTERS('dim_factor'),
+            KEEPFILTERS(
+                TREATAS(IDs, 'fact_collision'[collision_id])
+            )
+        )
+
+MEASURE 'fact_collision'[Associated Casualty Rate %] =
+    DIVIDE(
+        [Associated Casualty Collisions],
+        [Associated Collisions]
+    ) * 100
+
+MEASURE 'fact_collision'[Factor Collision Share %] =
+    DIVIDE(
+        [Associated Collisions],
+        CALCULATE(
+            [Total Collisions],
+            REMOVEFILTERS('dim_factor')
+        )
+    ) * 100
+
+MEASURE 'fact_collision'[Reported Factor Collisions] =
+    CALCULATE(
+        [Associated Collisions],
+        KEEPFILTERS(
+            'dim_factor'[factor_category] <> "Not Reported"
+        )
+    )
+
+MEASURE 'fact_collision'[Factor Rank] =
+    IF(
+        SELECTEDVALUE('dim_factor'[factor_category])
+            <> "Not Reported",
+        RANKX(
+            FILTER(
+                ALLSELECTED('dim_factor'),
+                'dim_factor'[factor_category] <> "Not Reported"
+            ),
+            [Associated Collisions],
+            ,
+            DESC,
+            DENSE
+        )
+    )
+
+MEASURE 'fact_collision'[Top Reported Factor] =
+    VAR T =
+        TOPN(
+            1,
+            FILTER(
+                ADDCOLUMNS(
+                    SUMMARIZE(
+                        'dim_factor',
+                        'dim_factor'[factor_name],
+                        'dim_factor'[factor_category]
+                    ),
+                    "@N", [Associated Collisions]
+                ),
+                'dim_factor'[factor_category] <> "Not Reported"
+                    && [@N] > 0
+            ),
+            [@N], DESC,
+            'dim_factor'[factor_name], ASC
+        )
+    RETURN
+        CONCATENATEX(T, 'dim_factor'[factor_name])
+
+MEASURE 'fact_collision'[Top Factor Collisions] =
+    MAXX(
+        FILTER(
+            SUMMARIZE(
+                'dim_factor',
+                'dim_factor'[factor_name],
+                'dim_factor'[factor_category]
+            ),
+            'dim_factor'[factor_category] <> "Not Reported"
+        ),
+        [Associated Collisions]
+    )
+
+MEASURE 'fact_collision'[Distraction Collisions] =
+    CALCULATE(
+        [Associated Collisions],
+        KEEPFILTERS(
+            'dim_factor'[factor_name]
+                = "DRIVER INATTENTION/DISTRACTION"
+        )
+    )
+
+MEASURE 'fact_collision'[Failure To Yield Collisions] =
+    CALCULATE(
+        [Associated Collisions],
+        KEEPFILTERS(
+            'dim_factor'[factor_name]
+                = "FAILURE TO YIELD RIGHT-OF-WAY"
+        )
+    )
+
+MEASURE 'fact_collision'[Failure To Yield Casualty Rate %] =
+    CALCULATE(
+        [Associated Casualty Rate %],
+        KEEPFILTERS(
+            'dim_factor'[factor_name]
+                = "FAILURE TO YIELD RIGHT-OF-WAY"
+        )
+    )
+
+MEASURE 'fact_collision'[Traffic Control Casualty Rate %] =
+    CALCULATE(
+        [Associated Casualty Rate %],
+        KEEPFILTERS(
+            'dim_factor'[factor_name]
+                = "TRAFFIC CONTROL DISREGARDED"
+        )
+    )
+
+MEASURE 'fact_collision'[Fatigue Collisions] =
+    CALCULATE(
+        [Associated Collisions],
+        KEEPFILTERS(
+            'dim_factor'[factor_category] = "Fatigue"
+        )
+    )
+
+
+// =============================================
+// 07 - DATA QUALITY
+// =============================================
+
+MEASURE 'fact_collision'[Unique Collision IDs] =
+    DISTINCTCOUNT('fact_collision'[collision_id])
+
+MEASURE 'fact_collision'[Duplicate Collision IDs] =
+    [Total Collisions] - [Unique Collision IDs]
+
+MEASURE 'fact_collision'[Missing Borough] =
+    [Unknown Borough Collisions]
+
+MEASURE 'fact_collision'[Missing ZIP Code] =
+    CALCULATE(
+        [Total Collisions],
+        KEEPFILTERS(
+            ISBLANK('fact_collision'[zip_code])
+        )
+    )
+
+MEASURE 'fact_collision'[Missing Coordinates] =
+    CALCULATE(
+        [Total Collisions],
+        KEEPFILTERS(
+            'fact_collision'[coordinate_status] = "Missing"
+        )
+    )
+
+MEASURE 'fact_collision'[Suspicious Coordinates] =
+    CALCULATE(
+        [Total Collisions],
+        KEEPFILTERS(
+            'fact_collision'[coordinate_status] = "Suspicious"
+        )
+    )
+
+MEASURE 'fact_collision'[Missing Street] =
+    CALCULATE(
+        [Total Collisions],
+        KEEPFILTERS(
+            ISBLANK('fact_collision'[on_street])
+        )
+    )
+
+MEASURE 'fact_collision'[Injury Count Mismatches] =
+    SUM('fact_collision'[injury_count_mismatch])
+
+MEASURE 'fact_collision'[Fatality Count Mismatches] =
+    SUM('fact_collision'[fatality_count_mismatch])
+
+MEASURE 'fact_collision'[Injury Reconciliation Rate %] =
+    DIVIDE(
+        [Total Collisions] - [Injury Count Mismatches],
+        [Total Collisions]
+    ) * 100
+
+MEASURE 'fact_collision'[Fatality Reconciliation Rate %] =
+    DIVIDE(
+        [Total Collisions] - [Fatality Count Mismatches],
+        [Total Collisions]
+    ) * 100
+
+MEASURE 'fact_collision'[Missing Borough Rate %] =
+    DIVIDE([Missing Borough], [Total Collisions]) * 100
+
+MEASURE 'fact_collision'[Missing Coordinates Rate %] =
+    DIVIDE([Missing Coordinates], [Total Collisions]) * 100
+
+
+// =============================================
+// 08 - DYNAMIC BUSINESS INSIGHTS
+// =============================================
+
+MEASURE 'fact_collision'[Reporting Period] =
+    FORMAT(MIN('dim_date'[full_date]), "dd MMM yyyy")
+        & " - "
+        & FORMAT(MAX('dim_date'[full_date]), "dd MMM yyyy")
+
+MEASURE 'fact_collision'[Insight Executive] =
+    FORMAT([Total Collisions], "#,0")
+        & " recorded collisions, resulting in "
+        & FORMAT([Total Injured], "#,0")
+        & " injuries and "
+        & FORMAT([Total Killed], "#,0")
+        & " fatalities."
+
+MEASURE 'fact_collision'[Insight Severity] =
+    FORMAT([Casualty Rate %], "0.00")
+        & "% of recorded collisions resulted in "
+        & "injuries or fatalities."
+
+MEASURE 'fact_collision'[Insight Peak Hour] =
+    "Highest collision volume at "
+        & [Peak Hour]
+        & " with "
+        & FORMAT([Peak Hour Collisions], "#,0")
+        & " recorded collisions."
+
+MEASURE 'fact_collision'[Insight Borough] =
+    [Top Known Borough]
+        & " has the highest recorded collision volume "
+        & "among known boroughs: "
+        & FORMAT([Top Borough Collisions], "#,0")
+        & " collisions."
+
+MEASURE 'fact_collision'[Insight Street] =
+    [Top Street]
+        & " recorded "
+        & FORMAT([Top Street Collisions], "#,0")
+        & " collisions, making it a priority for review."
+
+MEASURE 'fact_collision'[Insight Geographic Quality] =
+    FORMAT([Geographic Coverage %], "0.00")
+        & "% of records have valid geographic coordinates."
+
+MEASURE 'fact_collision'[Insight Borough Quality] =
+    FORMAT([Missing Borough Rate %], "0.00")
+        & "% of collision records lack borough information."
+
+MEASURE 'fact_collision'[Insight Top Factor] =
+    [Top Reported Factor]
+        & " is the most frequently reported factor, "
+        & "associated with "
+        & FORMAT([Top Factor Collisions], "#,0")
+        & " collisions."
+
+MEASURE 'fact_collision'[Insight Factor Quality] =
+    FORMAT([Unreported Factor Rate %], "0.00")
+        & "% of collisions have no specified primary factor."
+
+MEASURE 'fact_collision'[Insight Vulnerable Users] =
+    FORMAT([Vulnerable User Collisions], "#,0")
+        & " collisions recorded pedestrian or cyclist casualties."
+
+MEASURE 'fact_collision'[Insight Traffic Control] =
+    "Traffic control disregard is associated with a "
+        & FORMAT([Traffic Control Casualty Rate %], "0.00")
+        & "% casualty collision rate."
+
+MEASURE 'fact_collision'[Insight Vehicle Severity] =
+    "Recorded motorcycle and bicycle casualty rates are "
+        & FORMAT([Motorcycle Casualty Rate %], "0.00")
+        & "% and "
+        & FORMAT([Bicycle Casualty Rate %], "0.00")
+        & "% respectively."
+
+MEASURE 'fact_collision'[Insight Reconciliation] =
+    FORMAT([Injury Count Mismatches], "#,0")
+        & " injury and "
+        & FORMAT([Fatality Count Mismatches], "#,0")
+        & " fatality reconciliation mismatches require review."
+
+MEASURE 'fact_collision'[Insight Recommendation] =
+    "Prioritize reported collision hotspots, "
+        & "traffic control compliance and vulnerable road users. "
+        & "Improve location and contributing-factor completeness."
+
+
+// =============================================
+// 09 - MASTER VALIDATION
+// =============================================
+
+EVALUATE
+ROW(
+    "Total Collisions", [Total Collisions],
+    "Unique IDs", [Unique Collision IDs],
+    "Duplicate IDs", [Duplicate Collision IDs],
+    "Total Injured", [Total Injured],
+    "Total Killed", [Total Killed],
+    "Total Casualties", [Total Casualties],
+    "Fatal Collisions", [Fatal Collisions],
+    "Injury Collisions", [Injury Collisions],
+    "Casualty Collisions", [Casualty Collisions],
+    "Casualty Rate %", ROUND([Casualty Rate %], 2),
+    "Fatal Collision Rate %", ROUND([Fatal Collision Rate %], 4),
+    "Vulnerable User Collisions", [Vulnerable User Collisions],
+    "Geographic Coverage %", ROUND([Geographic Coverage %], 2),
+    "Unreported Primary Factors", [Unreported Primary Factors],
+    "Missing Borough", [Missing Borough],
+    "Missing Coordinates", [Missing Coordinates],
+    "Suspicious Coordinates", [Suspicious Coordinates],
+    "Injury Mismatches", [Injury Count Mismatches],
+    "Fatality Mismatches", [Fatality Count Mismatches],
+    "Peak Hour", [Peak Hour],
+    "Peak Hour Collisions", [Peak Hour Collisions],
+    "Top Borough", [Top Known Borough],
+    "Top Borough Collisions", [Top Borough Collisions],
+    "Top Street", [Top Street],
+    "Top Street Collisions", [Top Street Collisions],
+    "Top Factor", [Top Reported Factor],
+    "Top Factor Collisions", [Top Factor Collisions],
+    "Distraction Collisions", [Distraction Collisions],
+    "Failure To Yield Collisions", [Failure To Yield Collisions],
+    "Traffic Control Casualty Rate %",
+        ROUND([Traffic Control Casualty Rate %], 2),
+    "Motorcycle Casualty Rate %",
+        ROUND([Motorcycle Casualty Rate %], 2),
+    "Bicycle Casualty Rate %",
+        ROUND([Bicycle Casualty Rate %], 2)
+)

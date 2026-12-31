@@ -1,0 +1,6 @@
+*
+!*/
+!*.sql
+!*.dax
+!README.md
+!.gitignore
