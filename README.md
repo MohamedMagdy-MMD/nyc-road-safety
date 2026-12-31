@@ -2,7 +2,20 @@
 
 **Mohamed Magdy** · SQL Server · Power BI · DAX
 
-New York City recorded fewer crashes in January and February 2017 than in the same months of 2016, yet more people were injured. This analysis compares crash frequency with injury severity.
+**New York recorded fewer collisions but more injuries in January and February 2017 than in the same months of 2016.**
+
+[![New York City road safety · Overview](previews/overview.png)](previews/overview.png)
+
+## Key insights
+
+- From January 2015 through February 2017, 87,255 of 477,732 recorded collisions involved casualties.
+- The records count 118,418 people injured and 506 fatalities. One collision can affect several people.
+
+## Business impact
+
+Prioritize locations where high collision frequency coincides with severe outcomes. Compare like months and obtain traffic exposure before estimating risk per journey.
+
+---
 
 ## Project files
 
@@ -24,3 +37,5 @@ This public edition contains selected analysis code. Source records, local conne
 [Download the PBIR report definition](power-bi/report-pbir.zip) · 3 report pages · 369 visual definitions
 
 This archive contains the report layout and field bindings. It excludes the semantic model, imported data, external images and custom branding. To render the visuals in Power BI Desktop, extract the archive and place a compatible model in a sibling folder named `nyc-road-safety.SemanticModel`. Open `definition.pbir` inside the report folder. The layout alone cannot display live values.
+
+[View Mohamed Magdy’s portfolio](https://github.com/mohamedmagdyda-bot)
