@@ -15,13 +15,9 @@
 
 Prioritize locations where high collision frequency coincides with severe outcomes. Compare like months and obtain traffic exposure before estimating risk per journey.
 
-## Dataset & resources
+## Dataset
 
-[Find matching data on Kaggle](https://www.kaggle.com/datasets/nypd/vehicle-collisions) · [Power BI layout](power-bi/report-pbir.zip)
-
-Use `database.csv` and filter to January 2015 through February 2017. Reconcile 477,732 collisions before counting people injured or killed.
-
-Select **Download** on Kaggle. Sign-in may be required. This listing is a reference for reproduction. The exact original download version is unconfirmed.
+Vehicle Collisions in NYC · [Download on Kaggle](https://www.kaggle.com/datasets/nypd/vehicle-collisions)
 
 ---
 
